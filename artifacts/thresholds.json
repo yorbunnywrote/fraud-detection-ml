@@ -1,0 +1,39 @@
+{
+ "t_control": 0.03809643556189801,
+ "t_deny": 0.9307206656927081,
+ "costs": {
+  "c_ctrl": 3.0,
+  "c_fp": 14.805331420898437,
+  "fn_to_fp": 10.0,
+  "c_fn": "сумма платежа",
+  "mean_fraud_amount_train": 148.05331420898438
+ },
+ "max_control_share": 0.03,
+ "max_deny_share": 0.01,
+ "val_cal": {
+  "loss": 73635.48647437096,
+  "loss_per_txn": 1.8626334068846524,
+  "control_share": 0.029924366984544558,
+  "deny_share": 0.009991652543444716,
+  "fraud_amount_stopped": 0.6640481881251112,
+  "fraud_recall": 0.6843725943033102,
+  "deny_precision": 0.9417721518987342,
+  "control_precision": 0.4370245139475909,
+  "legit_denied": 23
+ },
+ "p_control": 0.1530365430469649,
+ "p_deny": 0.9076241611931928,
+ "model_version": "lgbm-product-20261115-195117-d135",
+ "fit_on": "val_cal",
+ "score": "сырой скор модели",
+ "policy": {
+  "lambda": 1.0,
+  "t_priority": 22.782331307990123,
+  "n_control_val_cal": 1183,
+  "control_share_val_cal": 0.029924366984544558,
+  "model_version": "lgbm-product-20261115-195117-d135",
+  "fit_on": "val_cal",
+  "rule": "control: вероятность × сумма^λ ≥ t_priority среди платежей ниже порога deny; доля control на val_cal — как у порогов по скору",
+  "choice": "протокол fraudscore.policy: наименьшее λ в пределах 1% от максимума доли суммы при 3% на val_cal, принято при ДИ бутстрепа выше 0"
+ }
+}

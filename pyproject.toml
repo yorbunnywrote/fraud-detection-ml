@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fraudscore"
+version = "0.1.0"
+description = "Антифрод-скоринг онлайн-платежей на IEEE-CIS: правила, LightGBM, fusion, светофор, объяснения"
+readme = "README.md"
+requires-python = ">=3.10"
+# Нижние границы. После первого прогона в Kaggle версии фиксируются под образ Kaggle
+# (reports/env_kaggle.txt), чтобы модель, обученная там, грузилась в сервисе.
+dependencies = [
+    "numpy>=1.24",
+    "pandas>=2.0,<4",
+    "scikit-learn>=1.2",
+    "lightgbm>=4.0",
+    "pyarrow>=12",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+# Kaggle CLI для scripts/kaggle_*.py; six — зависимость CLI, которую он сам не ставит;
+# truststore — проверка сертификатов по хранилищу Windows (антивирусы с проверкой HTTPS)
+kaggle = ["kaggle>=2.0", "six", "truststore>=0.9"]
+research = ["shap>=0.44", "kagglehub>=0.3", "matplotlib>=3.7"]
+service = ["fastapi>=0.110", "uvicorn>=0.29", "streamlit>=1.37", "httpx>=0.27", "onnxruntime>=1.17"]
+onnx = ["onnxmltools>=1.12", "onnxruntime>=1.17", "onnx"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "."]

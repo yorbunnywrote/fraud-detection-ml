@@ -1,0 +1,77 @@
+# Продукт целиком: API + экран аналитика.
+#   docker compose up -d --build     # первый запуск (сборка ~3–5 минут)
+#   дальше — кнопками Start / Stop у группы fraud-scoring в Docker Desktop
+#
+# API:   http://localhost:8001/docs
+# Экран: http://localhost:8501
+#
+# Бандл модели берётся из ./artifacts (собирается scripts/export_bundle.py, в git не попадает).
+# Журнал решений — в томе fraud-scoring_journal: его пишет API и читает экран.
+# SQLite с WAL нужен общий для обоих контейнеров диск с разделяемой памятью: том Docker это даёт,
+# а папка Windows через bind mount — не гарантирует.
+name: fraud-scoring
+
+services:
+  api:
+    build: .
+    image: fraud-scoring:latest
+    command: ["uvicorn", "service.main:app", "--host", "0.0.0.0", "--port", "8001"]
+    ports:
+      - "8001:8001"          # 8000 часто занят другими проектами
+    environment:
+      # по нагрузочному замеру (reports/latency.csv): onnxruntime на все ядра и десятки потоков
+      # uvicorn, делящих GIL, насыщают сервис уже на ~8 rps; так — ~20 rps при той же задержке
+      FRAUDSCORE_ORT_THREADS: "1"
+      FRAUDSCORE_SCORE_SLOTS: "1"
+    volumes:
+      - ./artifacts:/app/artifacts:ro
+      - journal:/app/var
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s     # загрузка модели (40 МБ ONNX + model.txt для объяснений)
+
+  officer:
+    image: fraud-scoring:latest
+    command: ["streamlit", "run", "app/officer.py",
+              "--server.port", "8501", "--server.address", "0.0.0.0",
+              "--server.headless", "true", "--browser.gatherUsageStats", "false"]
+    ports:
+      - "8501:8501"
+    environment:
+      FRAUDSCORE_API: http://api:8001
+    volumes:
+      - ./artifacts:/app/artifacts:ro
+      - journal:/app/var
+    depends_on:
+      api:
+        condition: service_healthy
+
+  # Отдельный экземпляр API для нагрузочного замера (scripts/load_test.py, порт 8002).
+  # Журнал внутри контейнера: замер не засоряет журнал демо. В обычный `up` не входит:
+  #   docker compose --profile load up -d api-load                 # как api: 1 воркер, ORT 1 поток, 1 слот
+  #   API_WORKERS=4 docker compose --profile load up -d --force-recreate api-load
+  #   ORT_THREADS=0 SCORE_SLOTS=0 docker compose ...                # прежние настройки (для сравнения)
+  api-load:
+    profiles: ["load"]
+    image: fraud-scoring:latest
+    command: ["uvicorn", "service.main:app", "--host", "0.0.0.0", "--port", "8001",
+              "--workers", "${API_WORKERS:-1}", "--log-level", "warning"]
+    environment:
+      FRAUDSCORE_ORT_THREADS: "${ORT_THREADS:-1}"   # 0 — onnxruntime по умолчанию (все ядра)
+      FRAUDSCORE_SCORE_SLOTS: "${SCORE_SLOTS:-1}"   # 0 — без ограничения одновременного счёта
+    ports:
+      - "8002:8001"
+    volumes:
+      - ./artifacts:/app/artifacts:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+
+volumes:
+  journal:

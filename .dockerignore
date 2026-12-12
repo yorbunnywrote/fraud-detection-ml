@@ -1,0 +1,17 @@
+# В образ идут только код сервиса и пакет; данные и бандл — нет (бандл подключается томом)
+.git
+.venv
+.pytest_cache
+**/__pycache__
+*.egg-info
+build
+data
+artifacts
+var
+reports
+notebooks
+tests
+scripts
+*.parquet
+.env
+kaggle.json
